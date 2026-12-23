@@ -133,14 +133,34 @@
         </button>
       </form>
     </section>
+<section id="dashboard" class="hidden">
+  <h2 id="welcome">Berhasil Login</h2>
+  <p id="role"></p>
+  <p id="employeeInfo"></p>
 
-    <section id="dashboard" class="hidden">
-      <h2 id="welcome">Berhasil Login</h2>
-      <p id="role"></p>
-      <p id="employeeInfo"></p>
-      <button id="logoutButton">KELUAR</button>
-    </section>
+  <button id="addEmployeeButton" type="button">
+    TAMBAH KARYAWAN
+  </button>
 
+  <button id="logoutButton">KELUAR</button>
+</section>
+<section id="tambah-karyawan" style="display:none; padding:20px;">
+  <h2>Tambah Karyawan</h2>
+<button type="button" onclick="document.getElementById('tambah-karyawan').style.display='none'">
+  KEMBALI
+</button>
+  <input id="empCode" placeholder="Kode Karyawan (MEP002)" required>
+  <input id="empName" placeholder="Nama Lengkap" required>
+  <input id="empPassword" type="password" placeholder="Password (minimal 8 karakter)" required>
+  <input id="empPhone" placeholder="Nomor HP (opsional)">
+  <input id="empPosition" placeholder="Jabatan (opsional)">
+
+  <button type="button" onclick="tambahKaryawan()">
+    Simpan Karyawan
+  </button>
+
+  <p id="empMessage"></p>
+</section>
     <div id="message" role="status" aria-live="polite"></div>
 
     <footer>
@@ -292,14 +312,7 @@
         if (error) throw error;
 
         const userId = data.user.id;
-const { data: sessionData } =
-  await supabase.auth.getSession();
 
-const adminToken = sessionData.session?.access_token;
-
-if (!adminToken) {
-  throw new Error("Sesi Admin tidak ditemukan.");
-}
         // Periksa apakah pengguna adalah admin.
         const { data: profile, error: profileError } =
           await supabase
@@ -342,7 +355,8 @@ if (!adminToken) {
           userRole = "KARYAWAN";
           fullName = employee.full_name;
         }
-
+$("addEmployeeButton").classList.toggle("hidden", userRole !== "ADMIN");
+        
         showSection("dashboard");
         $("welcome").textContent = "Halo, " + fullName;
         $("role").textContent = "Hak akses: " + userRole;
@@ -357,11 +371,87 @@ if (!adminToken) {
         loginButton.disabled = false;
       }
     });
+$("addEmployeeButton").addEventListener("click", () => {
+  if ($("role").textContent !== "Hak akses: ADMIN") {
+    showMessage("Akses hanya untuk Admin.");
+    return;
+  }
 
-    $("logoutButton").addEventListener("click", async () => {
-      await supabase.auth.signOut();
-      location.reload();
-    });
-  </script>
+  $("tambah-karyawan").style.display = "block";
+  showMessage("");
+});
+
+$("logoutButton").addEventListener("click", async () => {
+  await supabase.auth.signOut();
+  location.reload();
+});
+window.tambahKaryawan = async function () {
+  const message = document.getElementById("empMessage");
+
+  try {
+    message.textContent = "Sedang menyimpan...";
+
+    const employee_code = document.getElementById("empCode").value.trim();
+    const full_name = document.getElementById("empName").value.trim();
+    const password = document.getElementById("empPassword").value;
+    const phone = document.getElementById("empPhone").value.trim();
+    const position = document.getElementById("empPosition").value.trim();
+
+    if (!employee_code || !full_name || !password) {
+      throw new Error("Kode, nama, dan password wajib diisi.");
+    }
+
+    if (password.length < 8) {
+      throw new Error("Password minimal 8 karakter.");
+    }
+
+    const { data: sessionData, error: sessionError } =
+      await supabase.auth.getSession();
+
+    if (sessionError) throw sessionError;
+
+    const token = sessionData.session?.access_token;
+
+    if (!token) {
+      throw new Error("Sesi Admin tidak ditemukan. Silakan login kembali.");
+    }
+
+    const response = await fetch(
+      "https://ikmchoaokaazgisotuji.supabase.co/functions/v1/dynamic-service",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + token
+        },
+        body: JSON.stringify({
+          employee_code,
+          full_name,
+          password,
+          phone,
+          position
+        })
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.message || "Gagal menambahkan karyawan.");
+    }
+
+    message.textContent = "Berhasil! Karyawan " + full_name + " telah ditambahkan.";
+
+    document.getElementById("empCode").value = "";
+    document.getElementById("empName").value = "";
+    document.getElementById("empPassword").value = "";
+    document.getElementById("empPhone").value = "";
+    document.getElementById("empPosition").value = "";
+
+  } catch (error) {
+    message.textContent = "Gagal: " + error.message;
+  }
+};  </script>
+  
 </body>
 </html>
