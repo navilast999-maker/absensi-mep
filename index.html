@@ -49,6 +49,13 @@
       cursor: pointer;
     }
     button:disabled { opacity: .6; }
+    .linkButton {
+      background: transparent;
+      color: #1677c8;
+      padding: 8px;
+      margin-top: 10px;
+      text-decoration: underline;
+    }
     #message {
       margin-top: 16px;
       font-size: 14px;
@@ -69,7 +76,6 @@
     <h1>ABSENSI MEP</h1>
     <p>PROYEK ASTARA</p>
   </header>
-
   <main>
     <section id="loginSection">
       <h2>Selamat Datang</h2>
@@ -79,14 +85,51 @@
         <label>Kode Karyawan / Email Admin</label>
         <input id="identity"
           placeholder="MEP001 atau email admin"
+          autocomplete="username"
           required>
 
         <label>Password</label>
         <input id="password" type="password"
-          placeholder="Masukkan password" required>
+          placeholder="Masukkan password"
+          autocomplete="current-password" required>
+        <button id="loginButton" type="submit">LOGIN</button>
+      </form>
+      <button id="forgotButton" class="linkButton" type="button">
+        Lupa password admin?
+      </button>
+    </section>
 
-        <button id="loginButton" type="submit">
-          LOGIN
+    <section id="recoveryRequestSection" class="hidden">
+      <h2>Pemulihan Password</h2>
+      <p>Masukkan email admin. Tautan pemulihan akan dikirim ke email tersebut.</p>
+      <form id="recoveryRequestForm">
+        <label>Email Admin</label>
+        <input id="recoveryEmail" type="email"
+          placeholder="email admin"
+          autocomplete="email" required>
+        <button id="recoveryRequestButton" type="submit">
+          KIRIM TAUTAN PEMULIHAN
+        </button>
+      </form>
+      <button id="backToLoginButton" class="linkButton" type="button">
+        Kembali ke login
+      </button>
+    </section>
+
+    <section id="newPasswordSection" class="hidden">
+      <h2>Buat Password Baru</h2>
+      <p>Masukkan password baru untuk akun admin.</p>
+      <form id="newPasswordForm">
+        <label>Password Baru</label>
+        <input id="newPassword" type="password"
+          minlength="8" autocomplete="new-password"
+          placeholder="Minimal 8 karakter" required>
+        <label>Ulangi Password Baru</label>
+        <input id="confirmPassword" type="password"
+          minlength="8" autocomplete="new-password"
+          placeholder="Ulangi password baru" required>
+        <button id="savePasswordButton" type="submit">
+          SIMPAN PASSWORD BARU
         </button>
       </form>
     </section>
@@ -98,7 +141,7 @@
       <button id="logoutButton">KELUAR</button>
     </section>
 
-    <div id="message" role="status"></div>
+    <div id="message" role="status" aria-live="polite"></div>
 
     <footer>
       Sistem Absensi Karyawan MEP<br>
@@ -116,36 +159,128 @@
     const SUPABASE_KEY =
       "sb_publishable_haHSD5kAEKuuNQL3KicSkg_Cs0qpX4b";
 
-    const supabase = createClient(
-      SUPABASE_URL,
-      SUPABASE_KEY
-    );
+    const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    const form = document.getElementById("loginForm");
-    const message = document.getElementById("message");
-    const loginButton = document.getElementById("loginButton");
+    const $ = (id) => document.getElementById(id);
+    const message = $("message");
+    const loginButton = $("loginButton");
 
     function showMessage(text) {
       message.textContent = text;
     }
 
-    form.addEventListener("submit", async (event) => {
+    function showSection(sectionId) {
+      ["loginSection", "recoveryRequestSection",
+       "newPasswordSection", "dashboard"].forEach((id) => {
+        $(id).classList.toggle("hidden", id !== sectionId);
+      });
+    }
+
+    // Menangani tautan pemulihan Supabase yang kembali ke website ini.
+    supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") {
+        showSection("newPasswordSection");
+        showMessage("Tautan pemulihan diterima. Silakan buat password baru.");
+      }
+    });
+
+    // Tampilkan pesan jika tautan pemulihan sudah kedaluwarsa/tidak valid.
+    const hashParams = new URLSearchParams(
+      window.location.hash.replace(/^#/, "")
+    );
+    const recoveryError = hashParams.get("error_description");
+    if (recoveryError) {
+      showSection("loginSection");
+      showMessage(
+        "Tautan pemulihan tidak berlaku atau sudah kedaluwarsa. " +
+        "Tunggu batas pengiriman email Supabase selesai, lalu minta tautan baru."
+      );
+    } else if (hashParams.get("type") === "recovery") {
+      // Event PASSWORD_RECOVERY dari Supabase akan membuka formulir password baru.
+      showMessage("Memeriksa tautan pemulihan...");
+    }
+
+    $("forgotButton").addEventListener("click", () => {
+      $("recoveryEmail").value =
+        $("identity").value.includes("@") ? $("identity").value.trim() : "";
+      showSection("recoveryRequestSection");
+      showMessage("");
+    });
+
+    $("backToLoginButton").addEventListener("click", () => {
+      showSection("loginSection");
+      showMessage("");
+    });
+
+    $("recoveryRequestForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = $("recoveryRequestButton");
+      const email = $("recoveryEmail").value.trim();
+
+      button.disabled = true;
+      showMessage("Sedang mengirim tautan pemulihan...");
+      try {
+        const redirectTo = window.location.origin + window.location.pathname;
+        const { error } = await supabase.auth.resetPasswordForEmail(email, {
+          redirectTo
+        });
+        if (error) throw error;
+        showMessage(
+          "Permintaan berhasil dikirim jika email terdaftar. " +
+          "Periksa kotak masuk dan Spam. Gunakan email terbaru satu kali saja."
+        );
+      } catch (error) {
+        showMessage("Gagal mengirim pemulihan: " + error.message);
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    $("newPasswordForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = $("savePasswordButton");
+      const password = $("newPassword").value;
+      const confirmation = $("confirmPassword").value;
+
+      if (password.length < 8) {
+        showMessage("Password harus minimal 8 karakter.");
+        return;
+      }
+      if (password !== confirmation) {
+        showMessage("Konfirmasi password tidak sama.");
+        return;
+      }
+
+      button.disabled = true;
+      showMessage("Sedang menyimpan password baru...");
+      try {
+        const { error } = await supabase.auth.updateUser({ password });
+        if (error) throw error;
+
+        await supabase.auth.signOut();
+        history.replaceState(null, "", window.location.pathname);
+        $("newPassword").value = "";
+        $("confirmPassword").value = "";
+        showSection("loginSection");
+        showMessage("Password berhasil diperbarui. Silakan login dengan password baru.");
+      } catch (error) {
+        showMessage("Gagal memperbarui password: " + error.message);
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    $("loginForm").addEventListener("submit", async (event) => {
       event.preventDefault();
 
       loginButton.disabled = true;
       showMessage("Sedang memeriksa akun...");
-
       try {
-        let identity = document
-          .getElementById("identity")
-          .value.trim();
-
-        const password = document
-          .getElementById("password").value;
+        let identity = $("identity").value.trim();
+        const password = $("password").value;
 
         // Kode karyawan diubah menjadi email internal.
         let email = identity;
-
         if (/^MEP[0-9]{3,}$/i.test(identity)) {
           email =
             identity.toLowerCase() +
@@ -153,11 +288,7 @@
         }
 
         const { data, error } =
-          await supabase.auth.signInWithPassword({
-            email,
-            password
-          });
-
+          await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
 
         const userId = data.user.id;
@@ -172,14 +303,12 @@
 
         if (profileError) {
           throw new Error(
-            "Tidak bisa memeriksa profil: " +
-            profileError.message
+            "Tidak bisa memeriksa profil: " + profileError.message
           );
         }
 
         let userRole = "";
         let fullName = "";
-
         if (profile?.role === "admin") {
           userRole = "ADMIN";
           fullName = "Administrator";
@@ -188,50 +317,30 @@
           const { data: employee, error: employeeError } =
             await supabase
               .from("employees")
-              .select(
-                "employee_code, full_name, position, is_active"
-              )
+              .select("employee_code, full_name, position, is_active")
               .eq("auth_user_id", userId)
               .maybeSingle();
 
           if (employeeError) {
             throw new Error(
-              "Gagal memeriksa data karyawan: " +
-              employeeError.message
+              "Gagal memeriksa data karyawan: " + employeeError.message
             );
           }
-
           if (!employee) {
-            throw new Error(
-              "Akun belum terhubung dengan data karyawan."
-            );
+            throw new Error("Akun belum terhubung dengan data karyawan.");
           }
-
           if (!employee.is_active) {
-            throw new Error(
-              "Akun karyawan tidak aktif."
-            );
+            throw new Error("Akun karyawan tidak aktif.");
           }
-
           userRole = "KARYAWAN";
           fullName = employee.full_name;
         }
 
-        document.getElementById("loginSection")
-          .classList.add("hidden");
-
-        document.getElementById("dashboard")
-          .classList.remove("hidden");
-
-        document.getElementById("welcome").textContent =
-          "Halo, " + fullName;
-
-        document.getElementById("role").textContent =
-          "Hak akses: " + userRole;
-
-        document.getElementById("employeeInfo").textContent =
+        showSection("dashboard");
+        $("welcome").textContent = "Halo, " + fullName;
+        $("role").textContent = "Hak akses: " + userRole;
+        $("employeeInfo").textContent =
           "Login berhasil. Selamat datang di ABSENSI MEP.";
-
         showMessage("");
 
       } catch (error) {
@@ -242,11 +351,10 @@
       }
     });
 
-    document.getElementById("logoutButton")
-      .addEventListener("click", async () => {
-        await supabase.auth.signOut();
-        location.reload();
-      });
+    $("logoutButton").addEventListener("click", async () => {
+      await supabase.auth.signOut();
+      location.reload();
+    });
   </script>
 </body>
 </html>
