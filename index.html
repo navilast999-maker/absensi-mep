@@ -437,8 +437,10 @@ window.tambahKaryawan = async function () {
     const result = await response.json();
 
     if (!response.ok || !result.success) {
-      throw new Error(result.message || "Gagal menambahkan karyawan.");
-    }
+  throw new Error(
+    "HTTP " + response.status + ": " + JSON.stringify(result)
+  );
+}
 
     message.textContent = "Berhasil! Karyawan " + full_name + " telah ditambahkan.";
 
