@@ -292,7 +292,14 @@
         if (error) throw error;
 
         const userId = data.user.id;
+const { data: sessionData } =
+  await supabase.auth.getSession();
 
+const adminToken = sessionData.session?.access_token;
+
+if (!adminToken) {
+  throw new Error("Sesi Admin tidak ditemukan.");
+}
         // Periksa apakah pengguna adalah admin.
         const { data: profile, error: profileError } =
           await supabase
