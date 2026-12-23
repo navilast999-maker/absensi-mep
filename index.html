@@ -1,37 +1,34 @@
-
 <!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#142B45">
-  <title>ABSENSI MEP - PROYEK ASTARA</title>
+  <title>ABSENSI MEP - ASTARA</title>
   <style>
     * { box-sizing: border-box; }
     body {
       margin: 0;
       font-family: Arial, sans-serif;
       background: #eef2f7;
-      color: #142B45;
+      color: #142b45;
     }
     header {
-      background: #142B45;
+      background: #142b45;
       color: white;
-      padding: 28px 20px;
+      padding: 28px;
       text-align: center;
     }
-    header h1 { margin: 0; font-size: 25px; }
-    header p { margin-bottom: 0; color: #cbd5e1; }
     main {
       max-width: 430px;
       margin: 35px auto;
       padding: 25px;
       background: white;
       border-radius: 15px;
-      box-shadow: 0 5px 20px #00000012;
+      box-shadow: 0 5px 20px #0001;
     }
     h2 { text-align: center; }
-    label { display: block; margin-top: 16px; }
+    label { display: block; margin-top: 18px; }
     input {
       width: 100%;
       padding: 13px;
@@ -43,21 +40,28 @@
     button {
       width: 100%;
       padding: 14px;
-      margin-top: 22px;
-      border: none;
+      margin-top: 20px;
+      border: 0;
       border-radius: 8px;
       background: #1677c8;
       color: white;
-      font-size: 16px;
       font-weight: bold;
       cursor: pointer;
+    }
+    button:disabled { opacity: .6; }
+    #message {
+      margin-top: 16px;
+      font-size: 14px;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
     }
     footer {
       text-align: center;
       color: #64748b;
       font-size: 12px;
-      margin-top: 30px;
+      margin-top: 25px;
     }
+    .hidden { display: none; }
   </style>
 </head>
 <body>
@@ -67,35 +71,182 @@
   </header>
 
   <main>
-    <h2>Selamat Datang</h2>
-    <p style="text-align:center">
-      Silakan login untuk melanjutkan
-    </p>
+    <section id="loginSection">
+      <h2>Selamat Datang</h2>
+      <p style="text-align:center">Silakan login</p>
 
-    <form id="loginForm">
-      <label>Kode Karyawan</label>
-      <input
-        type="text"
-        id="employeeCode"
-        placeholder="Contoh: MEP001"
-        required
-      >
+      <form id="loginForm">
+        <label>Kode Karyawan / Email Admin</label>
+        <input id="identity"
+          placeholder="MEP001 atau email admin"
+          required>
 
-      <label>Password</label>
-      <input
-        type="password"
-        id="password"
-        placeholder="Masukkan password"
-        required
-      >
+        <label>Password</label>
+        <input id="password" type="password"
+          placeholder="Masukkan password" required>
 
-      <button type="submit">LOGIN</button>
-    </form>
+        <button id="loginButton" type="submit">
+          LOGIN
+        </button>
+      </form>
+    </section>
+
+    <section id="dashboard" class="hidden">
+      <h2 id="welcome">Berhasil Login</h2>
+      <p id="role"></p>
+      <p id="employeeInfo"></p>
+      <button id="logoutButton">KELUAR</button>
+    </section>
+
+    <div id="message" role="status"></div>
 
     <footer>
       Sistem Absensi Karyawan MEP<br>
       Proyek Astara
     </footer>
   </main>
+
+  <script type="module">
+    import { createClient }
+      from "https://esm.sh/@supabase/supabase-js@2";
+
+    const SUPABASE_URL =
+      "https://ikmchoaokaazgisotuji.supabase.co";
+
+    const SUPABASE_KEY =
+      "sb_publishable_haHSD5kAEKuuNQL3KicSkg_Cs0qpX4b";
+
+    const supabase = createClient(
+      SUPABASE_URL,
+      SUPABASE_KEY
+    );
+
+    const form = document.getElementById("loginForm");
+    const message = document.getElementById("message");
+    const loginButton = document.getElementById("loginButton");
+
+    function showMessage(text) {
+      message.textContent = text;
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      loginButton.disabled = true;
+      showMessage("Sedang memeriksa akun...");
+
+      try {
+        let identity = document
+          .getElementById("identity")
+          .value.trim();
+
+        const password = document
+          .getElementById("password").value;
+
+        // Kode karyawan diubah menjadi email internal.
+        let email = identity;
+
+        if (/^MEP[0-9]{3,}$/i.test(identity)) {
+          email =
+            identity.toLowerCase() +
+            "@ikmchoaokaazgisotuji.supabase.co";
+        }
+
+        const { data, error } =
+          await supabase.auth.signInWithPassword({
+            email,
+            password
+          });
+
+        if (error) throw error;
+
+        const userId = data.user.id;
+
+        // Periksa apakah pengguna adalah admin.
+        const { data: profile, error: profileError } =
+          await supabase
+            .from("profiles")
+            .select("role")
+            .eq("id", userId)
+            .maybeSingle();
+
+        if (profileError) {
+          throw new Error(
+            "Tidak bisa memeriksa profil: " +
+            profileError.message
+          );
+        }
+
+        let userRole = "";
+        let fullName = "";
+
+        if (profile?.role === "admin") {
+          userRole = "ADMIN";
+          fullName = "Administrator";
+        } else {
+          // Jika bukan admin, periksa data karyawan.
+          const { data: employee, error: employeeError } =
+            await supabase
+              .from("employees")
+              .select(
+                "employee_code, full_name, position, is_active"
+              )
+              .eq("auth_user_id", userId)
+              .maybeSingle();
+
+          if (employeeError) {
+            throw new Error(
+              "Gagal memeriksa data karyawan: " +
+              employeeError.message
+            );
+          }
+
+          if (!employee) {
+            throw new Error(
+              "Akun belum terhubung dengan data karyawan."
+            );
+          }
+
+          if (!employee.is_active) {
+            throw new Error(
+              "Akun karyawan tidak aktif."
+            );
+          }
+
+          userRole = "KARYAWAN";
+          fullName = employee.full_name;
+        }
+
+        document.getElementById("loginSection")
+          .classList.add("hidden");
+
+        document.getElementById("dashboard")
+          .classList.remove("hidden");
+
+        document.getElementById("welcome").textContent =
+          "Halo, " + fullName;
+
+        document.getElementById("role").textContent =
+          "Hak akses: " + userRole;
+
+        document.getElementById("employeeInfo").textContent =
+          "Login berhasil. Selamat datang di ABSENSI MEP.";
+
+        showMessage("");
+
+      } catch (error) {
+        showMessage("Login gagal: " + error.message);
+        await supabase.auth.signOut();
+      } finally {
+        loginButton.disabled = false;
+      }
+    });
+
+    document.getElementById("logoutButton")
+      .addEventListener("click", async () => {
+        await supabase.auth.signOut();
+        location.reload();
+      });
+  </script>
 </body>
 </html>
