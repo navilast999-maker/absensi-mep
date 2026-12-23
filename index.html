@@ -158,7 +158,21 @@
   <button type="button" onclick="tambahKaryawan()">
     Simpan Karyawan
   </button>
+<hr>
+<h3>RESET PASSWORD KARYAWAN</h3>
 
+<input id="resetEmpCode"
+  placeholder="Kode Karyawan (MEP002)">
+
+<input id="resetEmpPassword"
+  type="password"
+  placeholder="Password baru (minimal 8 karakter)">
+
+<button type="button" onclick="resetPasswordKaryawan()">
+  SIMPAN PASSWORD BARU
+</button>
+
+<p id="resetMessage"></p>
   <p id="empMessage"></p>
 </section>
     <div id="message" role="status" aria-live="polite"></div>
