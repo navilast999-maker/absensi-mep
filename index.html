@@ -1,1 +1,101 @@
 
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#142B45">
+  <title>ABSENSI MEP - PROYEK ASTARA</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #eef2f7;
+      color: #142B45;
+    }
+    header {
+      background: #142B45;
+      color: white;
+      padding: 28px 20px;
+      text-align: center;
+    }
+    header h1 { margin: 0; font-size: 25px; }
+    header p { margin-bottom: 0; color: #cbd5e1; }
+    main {
+      max-width: 430px;
+      margin: 35px auto;
+      padding: 25px;
+      background: white;
+      border-radius: 15px;
+      box-shadow: 0 5px 20px #00000012;
+    }
+    h2 { text-align: center; }
+    label { display: block; margin-top: 16px; }
+    input {
+      width: 100%;
+      padding: 13px;
+      margin-top: 7px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 16px;
+    }
+    button {
+      width: 100%;
+      padding: 14px;
+      margin-top: 22px;
+      border: none;
+      border-radius: 8px;
+      background: #1677c8;
+      color: white;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    footer {
+      text-align: center;
+      color: #64748b;
+      font-size: 12px;
+      margin-top: 30px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>ABSENSI MEP</h1>
+    <p>PROYEK ASTARA</p>
+  </header>
+
+  <main>
+    <h2>Selamat Datang</h2>
+    <p style="text-align:center">
+      Silakan login untuk melanjutkan
+    </p>
+
+    <form id="loginForm">
+      <label>Kode Karyawan</label>
+      <input
+        type="text"
+        id="employeeCode"
+        placeholder="Contoh: MEP001"
+        required
+      >
+
+      <label>Password</label>
+      <input
+        type="password"
+        id="password"
+        placeholder="Masukkan password"
+        required
+      >
+
+      <button type="submit">LOGIN</button>
+    </form>
+
+    <footer>
+      Sistem Absensi Karyawan MEP<br>
+      Proyek Astara
+    </footer>
+  </main>
+</body>
+</html>
