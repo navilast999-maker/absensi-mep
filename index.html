@@ -432,6 +432,7 @@ let fullName = "";
   $("tambah-karyawan").style.display = "block";
   showMessage("");
 });
+    function submitAttendance(action) {
   const button = action === "employee_check_in"
     ? $("checkInButton")
     : $("checkOutButton");
@@ -465,7 +466,7 @@ let fullName = "";
       }
     },
     (error) => {
-      showMessage("GPS wajib diaktifkan. Gagal mengambil lokasi: " + error.message);
+      showMessage("GPS gagal: " + error.message);
       button.disabled = false;
     },
     {
@@ -475,12 +476,7 @@ let fullName = "";
     }
   );
 }
-
-$("checkInButton").addEventListener("click", () => {
-  submitAttendance("employee_check_in");
-});
-
-$("checkOutButton").addEventListener("click", () => {
+ $("checkInButton").addEventListener("click", () => {
   submitAttendance("employee_check_out");
 });
 $("logoutButton").addEventListener("click", async () => {
