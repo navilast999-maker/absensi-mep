@@ -464,9 +464,11 @@ window.tambahKaryawan = async function () {
     document.getElementById("empPhone").value = "";
     document.getElementById("empPosition").value = "";
 
-  } catch (error) {
+ } catch (error) {
     message.textContent = "Gagal: " + error.message;
   }
+};
+
 window.resetPasswordKaryawan = async function () {
   const message = document.getElementById("resetMessage");
 
@@ -521,7 +523,8 @@ window.resetPasswordKaryawan = async function () {
   } catch (error) {
     message.textContent = "Gagal: " + error.message;
   }
-};};  </script>
+}; 
+  </script>
   
 </body>
 </html>
