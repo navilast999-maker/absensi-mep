@@ -477,6 +477,10 @@ let fullName = "";
   );
 }
  $("checkInButton").addEventListener("click", () => {
+  submitAttendance("employee_check_in");
+});
+
+$("checkOutButton").addEventListener("click", () => {
   submitAttendance("employee_check_out");
 });
 $("logoutButton").addEventListener("click", async () => {
