@@ -138,12 +138,34 @@
   <p id="role"></p>
   <p id="employeeInfo"></p>
 
+  <div id="employeeDashboard" class="hidden">
+    <hr>
+    <h3>ABSENSI HARI INI</h3>
+    <p id="attendanceStatus">Memuat status absensi...</p>
+
+    <button id="checkInButton" type="button">
+      ABSEN MASUK
+    </button>
+
+    <button id="checkOutButton" type="button">
+      ABSEN PULANG
+    </button>
+
+    <h3>RIWAYAT ABSENSI</h3>
+    <div id="attendanceHistory">
+      Memuat riwayat...
+    </div>
+  </div>
+
   <button id="addEmployeeButton" type="button">
     TAMBAH KARYAWAN
   </button>
 
-  <button id="logoutButton">KELUAR</button>
+  <button id="logoutButton" type="button">
+    KELUAR
+  </button>
 </section>
+
 <section id="tambah-karyawan" style="display:none; padding:20px;">
   <h2>Tambah Karyawan</h2>
 <button type="button" onclick="document.getElementById('tambah-karyawan').style.display='none'">
@@ -198,7 +220,7 @@
     const $ = (id) => document.getElementById(id);
     const message = $("message");
     const loginButton = $("loginButton");
-
+let currentEmployeeId = null;
     function showMessage(text) {
       message.textContent = text;
     }
@@ -342,7 +364,7 @@
         }
 
         let userRole = "";
-        let fullName = "";
+let fullName = "";
         if (profile?.role === "admin") {
           userRole = "ADMIN";
           fullName = "Administrator";
@@ -351,7 +373,7 @@
           const { data: employee, error: employeeError } =
             await supabase
               .from("employees")
-              .select("employee_code, full_name, position, is_active")
+              .select("id, employee_code, full_name, position, is_active")
               .eq("auth_user_id", userId)
               .maybeSingle();
 
@@ -363,21 +385,37 @@
           if (!employee) {
             throw new Error("Akun belum terhubung dengan data karyawan.");
           }
-          if (!employee.is_active) {
+       if (!employee.is_active) {
             throw new Error("Akun karyawan tidak aktif.");
           }
+
           userRole = "KARYAWAN";
           fullName = employee.full_name;
+          currentEmployeeId = employee.id;
         }
-$("addEmployeeButton").classList.toggle("hidden", userRole !== "ADMIN");
-        
+
+        $("addEmployeeButton").classList.toggle(
+          "hidden",
+          userRole !== "ADMIN"
+        );
+
+        $("employeeDashboard").classList.toggle(
+          "hidden",
+          userRole !== "KARYAWAN"
+        );
+
+        $("employeeInfo").textContent =
+          "Login berhasil. Selamat datang di ABSENSI MEP.";
+
         showSection("dashboard");
         $("welcome").textContent = "Halo, " + fullName;
         $("role").textContent = "Hak akses: " + userRole;
-        $("employeeInfo").textContent =
-          "Login berhasil. Selamat datang di ABSENSI MEP.";
-        showMessage("");
 
+        if (userRole === "KARYAWAN") {
+          await window.loadAttendance();
+        }
+
+        showMessage("");
       } catch (error) {
         showMessage("Login gagal: " + error.message);
         await supabase.auth.signOut();
@@ -385,7 +423,7 @@ $("addEmployeeButton").classList.toggle("hidden", userRole !== "ADMIN");
         loginButton.disabled = false;
       }
     });
-$("addEmployeeButton").addEventListener("click", () => {
+  $("addEmployeeButton").addEventListener("click", () => {
   if ($("role").textContent !== "Hak akses: ADMIN") {
     showMessage("Akses hanya untuk Admin.");
     return;
@@ -394,11 +432,144 @@ $("addEmployeeButton").addEventListener("click", () => {
   $("tambah-karyawan").style.display = "block";
   showMessage("");
 });
+  const button = action === "employee_check_in"
+    ? $("checkInButton")
+    : $("checkOutButton");
 
+  button.disabled = true;
+  showMessage("Mengambil lokasi GPS...");
+
+  if (!navigator.geolocation) {
+    showMessage("Browser tidak mendukung GPS.");
+    button.disabled = false;
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    async (position) => {
+      try {
+        showMessage("Menyimpan absensi...");
+
+        const { error } = await supabase.rpc(action, {
+          p_lat: position.coords.latitude,
+          p_lng: position.coords.longitude
+        });
+
+        if (error) throw error;
+
+        showMessage("Absensi berhasil disimpan.");
+        await window.loadAttendance();
+      } catch (error) {
+        showMessage("Gagal menyimpan absensi: " + error.message);
+        button.disabled = false;
+      }
+    },
+    (error) => {
+      showMessage("GPS wajib diaktifkan. Gagal mengambil lokasi: " + error.message);
+      button.disabled = false;
+    },
+    {
+      enableHighAccuracy: true,
+      timeout: 15000,
+      maximumAge: 0
+    }
+  );
+}
+
+$("checkInButton").addEventListener("click", () => {
+  submitAttendance("employee_check_in");
+});
+
+$("checkOutButton").addEventListener("click", () => {
+  submitAttendance("employee_check_out");
+});
 $("logoutButton").addEventListener("click", async () => {
   await supabase.auth.signOut();
   location.reload();
 });
+    function getTodayWITA() {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Makassar",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(new Date());
+
+  const values = {};
+  parts.forEach(part => values[part.type] = part.value);
+
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
+window.loadAttendance = async function () {
+  const status = $("attendanceStatus");
+  const history = $("attendanceHistory");
+
+  try {
+    const { data, error } = await supabase
+      .from("attendance")
+      .select("work_date, check_in, check_out, status")
+      .eq("employee_id", currentEmployeeId)
+      .order("work_date", { ascending: false })
+      .limit(7);
+
+    if (error) throw error;
+
+    const today = getTodayWITA();
+    const record = data.find(item => item.work_date === today);
+
+    if (!record) {
+      status.textContent = "Belum melakukan absensi hari ini.";
+      $("checkInButton").disabled = false;
+      $("checkOutButton").disabled = true;
+    } else {
+      status.textContent =
+        "Absen masuk: " +
+        (record.check_in
+          ? new Date(record.check_in).toLocaleTimeString("id-ID", {
+              timeZone: "Asia/Makassar"
+            })
+          : "-") +
+        " | Absen pulang: " +
+        (record.check_out
+          ? new Date(record.check_out).toLocaleTimeString("id-ID", {
+              timeZone: "Asia/Makassar"
+            })
+          : "Belum");
+
+      $("checkInButton").disabled = true;
+      $("checkOutButton").disabled =
+        !record.check_in || !!record.check_out;
+    }
+
+    history.innerHTML = "";
+
+    if (!data.length) {
+      history.textContent = "Belum ada riwayat absensi.";
+    } else {
+      data.forEach(item => {
+        const div = document.createElement("p");
+        div.textContent =
+          item.work_date +
+          " | Masuk: " +
+          (item.check_in
+            ? new Date(item.check_in).toLocaleTimeString("id-ID", {
+                timeZone: "Asia/Makassar"
+              })
+            : "-") +
+          " | Pulang: " +
+          (item.check_out
+            ? new Date(item.check_out).toLocaleTimeString("id-ID", {
+                timeZone: "Asia/Makassar"
+              })
+            : "Belum");
+        history.appendChild(div);
+      });
+    }
+  } catch (error) {
+    status.textContent = "Gagal memuat absensi: " + error.message;
+  }
+};
 window.tambahKaryawan = async function () {
   const message = document.getElementById("empMessage");
 
